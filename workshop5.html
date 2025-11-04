@@ -1,0 +1,323 @@
+<!DOCTYPE HTML>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Workshop 5</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <style>
+        /* Pieni tyyli virheille */
+        .error {
+            border: 1px solid red;
+        }
+
+        .errorMsg {
+            color: red;
+            margin-left: 6px;
+            font-size: 0.9em;
+        }
+
+        #membershipMsg {
+            margin-top: 8px;
+            font-weight: bold;
+        }
+    </style>
+    <script>
+        // Skripti ladataan heti kun sivu valmis
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- Contact form (Harjoitus 1 & 3) ---
+            const contactForm = document.getElementById('contactForm');
+            const nameInput = document.getElementById('name');
+            const emailInput = document.getElementById('email');
+            const commentInput = document.getElementById('comment');
+            const nameError = document.getElementById('nameError');
+            const emailError = document.getElementById('emailError');
+            const commentError = document.getElementById('commentError');
+
+            function clearContactErrors() {
+                [nameInput, emailInput, commentInput].forEach(i => i.classList.remove('error'));
+                [nameError, emailError, commentError].forEach(s => s.textContent = '');
+            }
+
+            function saveContactToLocalStorage(data) {
+                localStorage.setItem('contactForm', JSON.stringify(data));
+            }
+
+            contactForm.addEventListener('submit', (e) => {
+                e.preventDefault(); // estetään lomakkeen oletuskäyttäytyminen (kenttien tyhjennys yms.)
+                clearContactErrors();
+
+                const name = nameInput.value.trim();
+                const email = emailInput.value.trim();
+                const comment = commentInput.value.trim();
+
+                let hasError = false;
+
+                // Nimi ei saa olla tyhjä
+                if (!name) {
+                    nameInput.classList.add('error');
+                    nameError.textContent = 'Nimi ei saa olla tyhjä.';
+                    hasError = true;
+                }
+
+                // Sähköposti: 6-15 merkkiä ja sisältää @
+                if (!email || email.length < 6 || email.length > 15 || email.indexOf('@') === -1) {
+                    emailInput.classList.add('error');
+                    emailError.textContent = 'Sähköposti: 6-15 merkkiä ja sisältää @.';
+                    hasError = true;
+                }
+
+                // Kommentti: ei tyhjä, max 150 merkkiä
+                if (!comment) {
+                    commentInput.classList.add('error');
+                    commentError.textContent = 'Kommentti ei saa olla tyhjä.';
+                    hasError = true;
+                } else if (comment.length > 150) {
+                    commentInput.classList.add('error');
+                    commentError.textContent = 'Kommentti enintään 150 merkkiä.';
+                    hasError = true;
+                }
+
+                if (hasError) {
+                    // jos virheitä, palautetaan käyttäjä virheisiin (ei tallenneta)
+                    return;
+                }
+
+                // Näytetään syötetty arvo konsoliin ja tallennetaan localStorageen (Harjoitus 3)
+                const contactData = { name, email, comment, savedAt: new Date().toISOString() };
+                console.log('Contact form data:', contactData);
+                alert('Lomake validoitu ja tiedot tallennettu selaimeen.');
+                saveContactToLocalStorage(contactData);
+
+                // Kenttiä EI tyhjennetä koska estimme oletuslähetyksen
+            });
+
+            // --- Membership form (Harjoitus 2) ---
+            const theForm = document.getElementById('theForm');
+            const typeSelect = document.getElementById('type');
+            const yearsInput = document.getElementById('years');
+            const costInput = document.getElementById('cost');
+            const membershipMsg = document.getElementById('membershipMsg');
+
+            function calculateMembershipCost() {
+                const pricePerMonth = Number(typeSelect.value) || 0;
+                const years = Number(yearsInput.value) || 0;
+
+                // Lasketaan kokonaishinta: perustus: hinta per kuukausi * 12 * vuosia
+                let total = pricePerMonth * 12 * years;
+
+                let messages = [];
+                // 20% alennus yli 2 vuotta
+                if (years > 2) {
+                    const discount = total * 0.20;
+                    total -= discount;
+                    messages.push('Saat 20% alennuksen.');
+                }
+
+                // Jos maksaa 5 vuotta tai enemmän, lisä -5 € yllätysalennus
+                if (years >= 5) {
+                    total -= 5;
+                    messages.push('Lisäksi saat 5 € yllätysalennuksen.');
+                }
+
+                if (years > 0) {
+                    costInput.value = total.toFixed(2) + ' €';
+                } else {
+                    costInput.value = '';
+                }
+
+                // Näytetään viestit sekä alertilla että lomakesivulle
+                membershipMsg.textContent = messages.join(' ');
+                if (messages.length) {
+                    alert(messages.join(' '));
+                }
+            }
+
+            // Lasketaan myös kun käyttäjä muuttaa kenttiä
+            typeSelect.addEventListener('change', calculateMembershipCost);
+            yearsInput.addEventListener('input', calculateMembershipCost);
+            theForm.addEventListener('submit', (e) => {
+                e.preventDefault(); // estetään sivun reload
+                calculateMembershipCost();
+            });
+
+            // --- Harjoitus 4: Ladataan localStorage data sivulle ---
+            const sessionDiv = document.getElementById('sessiondata');
+            const loadButton = document.getElementById('loadStorage');
+
+            function renderStoredData() {
+                const stored = localStorage.getItem('contactForm');
+                if (!stored) {
+                    sessionDiv.textContent = 'Ei tallennettua yhteystietoa localStoragessa.';
+                    return;
+                }
+                try {
+                    const obj = JSON.parse(stored);
+                    sessionDiv.innerHTML = `
+                        <strong>Saved contact:</strong><br>
+                        Name: ${escapeHtml(obj.name)}<br>
+                        Email: ${escapeHtml(obj.email)}<br>
+                        Comment: ${escapeHtml(obj.comment)}<br>
+                        Tallennettu: ${new Date(obj.savedAt).toLocaleString()}
+                    `;
+                } catch (err) {
+                    sessionDiv.textContent = 'Tallennetun datan lukemisessa tapahtui virhe.';
+                }
+            }
+
+            function escapeHtml(str) {
+                if (!str) return '';
+                return str.replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+            }
+
+            loadButton.addEventListener('click', renderStoredData);
+
+            // B) Lataa tiedot sivulle heti kun sivu ladataan
+            renderStoredData();
+        });
+    </script>
+</head>
+
+<body>
+    <h1>Workshop 5: Lomakkeet ja tiedon tallentaminen Localstorageen</h1>
+    <hr />
+    <p>Tässä työpajassa harjoitellaan lomakkeiden käsittelyä. Käytä luentomateriaalia viitteenä harjoitusten rinnalla.
+        Aloita komentojen kokeilu aina JavaScript konsolissa selaimessa. Kun saat haluamasi asiat tapahtumaan
+        konsolissa, siirrä vasta sitten koodi HTML-tiedostoon. </p>
+
+    <hr />
+    <h2>Harjoitus 1: Yhteystieto-lomake</h2>
+    <p data-line="4">Alla näet yksinkertaisen yhteydenottolomakkeen, jossa on kentät sähköpostiosoitteelle ja
+        kommenteille.</p>
+    <p data-line="6">a) Kirjoita JavaScript-koodi, joka hakee syötekenttien sisällön, kun lomakkeen
+        lähetyspainiketta klikataan. Näytä syötetyt arvot alert-ikkunassa tai konsolissa. Käytä lomakkeen
+        &lt;form>-tagissa onsubmit-kuuntelijaa.
+    </p>
+    <p data-line="8">b) Kirjoita koodiin if-lauseet, jotka tarkistavat kenttiin syötetyistä merkkijonoista alla listatut
+        asiat. Ilmoita puutteista esim. alert() -ikkunassa.
+    <ul>
+        <li>Nimi ei saa olla tyhjä</li>
+        <li>Sähköpostiosoitteen tulee olla vähintään 6 merkkiä ja alle 15 merkkiä pitkä. Sen pitää myös sisältää
+            @-merkki</li>
+        <li>Kommenttikenttä ei saa olla tyhjä, ja sen pituus saa olla enintään 150 merkkiä.</li>
+    </ul>
+    Vinkki: Katso mallia luentomatskuista. Voit hyödyntää JavaScriptin
+    <a href="http://www.w3schools.com/js/js_string_methods.asp" target="_blank">String-metodeja</a> sekä <a
+        href="https://mika-stenberg.gitbook.io/web-sovelluksia-javascriptin-avulla/4.-lomakkeiden-kaesittely/lomakkeen-tarkastaminen-html5-n-avulla"
+        target="_blank">HTML5:n attribuutteja</a> tarkistusten
+    toteuttamiseen.</p>
+    <p data-line="12">c) Lisää myös toiminnallisuus, joka estää selaimen oletustoiminnon lomakkeen lähetyksen jälkeen
+        eli lomakkeen kenttien tyhjentämisen.
+        (Vinkki: katso luentomatskut)</p>
+
+
+    <p data-line="12">d) Bonus: Jos jonkun kentän kohdalla tapahtuu virhe, korosta virheellinen kenttä esim. punaisella
+        reunalla ja anna käyttäjälle palautetta näyttämällä ilmoitus lomakkeella syötekentän vieressä olevassa &lt;span>
+        -kentässä.</p>
+
+    <!-- Muutettu: lisätty id contactForm, korjattu span-id:t -->
+    <form id="contactForm" onsubmit="">
+        <div class="no-border">
+            <label>Name:<br>
+                <input type="text" name="name" id="name"><span id="nameError" class="errorMsg"></span>
+            </label>
+        </div>
+        <div class="no-border">
+            <label>Email address:<br>
+                <input type="text" name="email" id="email"><span id="emailError" class="errorMsg"></span>
+            </label>
+        </div>
+        <div class="no-border">
+            <label>
+                Comment:<br>
+            </label>
+            <textarea name="comment" id="comment"></textarea><span id="commentError" class="errorMsg"></span>
+        </div>
+        <br>
+        <input type="submit" value="Send">
+    </form>
+
+    <hr />
+    <h2>Harjoitus 2: Jäsenyyslaskuri</h2>
+    <p data-line="16">Alla on kuntosalin jäsenyyslaskurin lomake. Siinä on kolme kenttää: Jäsenyyden tyyppi
+        (valintalista), Vuodet
+        (syötekenttä) ja Kustannukset (syötekenttä).
+        Käyttäjä voi valita valintalistasta haluamansa jäsenyyssuunnitelman (Basic = 10€, Premium = 15€, Gold = 20€) ja
+        syöttää, kuinka monesta vuodesta hän haluaa maksaa.
+
+    </p>
+    <p data-line="20">
+    <p>Päivitä lomakkeen koodi niin, että:</p>
+    <p data-line="20">a) Kustannukset-kenttä näyttää jäsenyyden kokonaiskustannukset.
+    </p>
+    <p data-line="22">b) Jos käyttäjä valitsee maksavansa yli 2 vuotta, hän saa 20 % alennuksen. Ilmoita käyttäjälle
+        alennuksesta alert-ikkunalla tai näyttämällä teksti lomakkeen alapuolella/vieressä.
+
+    <p data-line="24">c) Jos käyttäjä maksaa 5 vuotta tai enemmän, hän saa normaalin 20 % alennuksen, ja sen lisäksi 5 €
+        yllätysalennuksen. Tiedota myös tästä käyttäjää haluamallasi tavalla.
+    <form action="#" method="post" id="theForm">
+        <fieldset>
+            <legend>Laske jäsenyytesi hinta</legend>
+            <p>Täytä tämä lomake laskeaksesi jäsenyytesi hinnan. Saat 20 % alennuksen, jos liityt jäseneksi yli
+                vuodeksi!</p>
+            <div>
+                <label for="type">Jäsenyys</label>
+                <select name="type" id="type" size="4" required>
+                    <option value="10">Basic - 10.00 &euro;</option>
+                    <option value="15">Premium - 15.00 &euro;</option>
+                    <option value="20">Gold - 20.00 &euro;</option>
+                    <option value="25">Platinum - 25.00 &euro;</option>
+                </select>
+            </div>
+            <div>
+                <label for="years">Vuosia</label>
+                <input type="number" name="years" id="years" min="1" required>
+            </div>
+            <div>
+                <label for="cost">Hinta</label>
+                <input type="text" name="cost" id="cost" disabled>
+            </div>
+            <input type="submit" value="Laske" id="submit">
+            <div id="membershipMsg"></div>
+        </fieldset>
+    </form>
+
+    <p data-line="20">&nbsp;</p>
+    <hr />
+
+    <h2>Harjoitus 3: Lomakedatan tallentaminen selaimeen</h2>
+    <p>Harjoituksessa 1 luit lomakkeen tiedot JavaScriptillä. Muokkaa sovelluksta siten että tallennat lukemasi kenttien
+        tiedot selaimen localStorageen.
+        Tutki tallennettuja tietoja selaimen työkaluilla Voit myös kokeilla muokata
+        tallennettua tietoa kehittäjän työkalujen avulla. Valitse työkaluista välilehti nimeltä "Sovellus/Application".</p>
+
+    <hr />
+    <div>
+        <h2>Harjoitus 4: Datan lataaminen localStoragesta</h2>
+        <p>Kun olet onnistunut tallentamaan tietoa localStorageen, on aika hyödyntää sitä.
+        <p>
+            a) Toteuta ohjelma joka lataa localStoragen tiedot sivulla olevaan div-elementtiin (id="sessionData") kun
+            nappia painetaan.
+        <p></p>
+
+        b) Lisää sivun alkuun Script-tägiin koodi, joka lataa tiedot sivulle heti kun sivu ladataan.
+
+        </p>
+        <div id="sessiondata">Session data goes here!</div>
+        <button id="loadStorage" type="button">Lataa tallennettu yhteystieto</button>
+    </div>
+    <hr />
+    <div>
+        <h2>Pohdiskelu: Sessionstorage vs. localstorage</h2>
+        <p>Vertaa sessionStoragea ja localStoragea.
+            Mieti muutamia esimerkkejä, missä kumpaakin tulisi käyttää.
+            Kokeile vaihtaa edelliseen tehtävään localStoragen tilalle sessionStorare.
+            Katso, mitä tapahtuu, kun suljet selaimen.
+            Voit hyödyntää selaimen kehittäjätyökaluja tutkiaksesi tallennettua tietoa:
+            F12 → Application-välilehti → vasemmalta valitse LocalStorage tai SessionStorage.</p>
+    </div>
+    <hr />
+
+</body>
+
+</html>
